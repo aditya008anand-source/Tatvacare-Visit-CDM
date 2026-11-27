@@ -63,7 +63,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Search
 
   let query = supabase
     .from("leads")
-    .select("id, name, phone, enrolment_date, device_status, pincode, city, state, address_line, rm_id", {
+    .select("id, name, phone, client, enrolment_date, device_status, pincode, city, state, address_line, rm_id", {
       count: "exact",
     })
     .order("created_at", { ascending: false });
@@ -176,6 +176,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Search
               <th className="p-3">Name</th>
               <th className="p-3">Number</th>
               <th className="p-3">RM</th>
+              <th className="p-3">Client</th>
               <th className="p-3">Date of Joining</th>
               <th className="p-3">Calls Attempted</th>
               <th className="p-3">Address</th>
@@ -195,6 +196,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Search
                 </td>
                 <td className="p-3">{l.phone || "No phone number"}</td>
                 <td className="p-3 text-gray-600">{l.rm_id ? rmNameById[l.rm_id] || "Unknown" : "Unassigned"}</td>
+                <td className="p-3 text-gray-600">{l.client || "-"}</td>
                 <td className="p-3">{l.enrolment_date || "-"}</td>
                 <td className="p-3">{callCounts[l.id] || 0}</td>
                 <td className="p-3 text-gray-600">{formatAddress(l)}</td>
