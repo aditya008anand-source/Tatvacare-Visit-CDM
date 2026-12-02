@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import LeadNameLink from "@/components/LeadNameLink";
 
-type SearchParams = Promise<{ q?: string; from?: string; to?: string }>;
+type SearchParams = Promise<{ q?: string; from?: string; to?: string; status?: string }>;
 
 function buildQuery(params: Record<string, string | undefined>) {
   const sp = new URLSearchParams();
@@ -12,7 +12,7 @@ function buildQuery(params: Record<string, string | undefined>) {
 }
 
 export default async function RmHome({ searchParams }: { searchParams: SearchParams }) {
-  const { q, from, to } = await searchParams;
+  const { q, from, to, status } = await searchParams;
   const supabase = await createClient();
 
   const { data: authData } = await supabase.auth.getUser();
@@ -21,9 +21,19 @@ export default async function RmHome({ searchParams }: { searchParams: SearchPar
   const { data: me } = await supabase.from("users").select("role").eq("id", authData.user.id).single();
   if (!me || me.role !== "rm") redirect("/");
 
+  // distinct device status values among this RM's own leads, for the filter dropdown
+  const { data: statusRows } = await supabase
+    .from("leads")
+    .select("device_status")
+    .eq("rm_id", authData.user.id)
+    .not("device_status", "is", null);
+  const distinctStatuses = Array.from(
+    new Set((statusRows || []).map((r) => (r.device_status || "").trim()).filter(Boolean))
+  ).sort();
+
   let query = supabase
     .from("leads")
-    .select("id, name, phone, enrolment_date, device_status, pincode, city, state, address_line", {
+    .select("id, name, phone, client, enrolment_date, device_status, pincode, city, state, address_line", {
       count: "exact",
     })
     .eq("rm_id", authData.user.id)
@@ -32,6 +42,8 @@ export default async function RmHome({ searchParams }: { searchParams: SearchPar
   if (q) query = query.or(`name.ilike.%${q}%,phone.ilike.%${q}%`);
   if (from) query = query.gte("enrolment_date", from);
   if (to) query = query.lte("enrolment_date", to);
+  if (status === "pending") query = query.is("device_status", null);
+  else if (status) query = query.eq("device_status", status);
 
   const { data: leads, count } = await query;
 
@@ -52,8 +64,8 @@ export default async function RmHome({ searchParams }: { searchParams: SearchPar
     return parts.length ? parts.join(", ") : "Not saved";
   }
 
-  const isFiltered = Boolean(q || from || to);
-  const filterQuery = { q, from, to };
+  const isFiltered = Boolean(q || from || to || status);
+  const filterQuery = { q, from, to, status };
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
@@ -63,6 +75,15 @@ export default async function RmHome({ searchParams }: { searchParams: SearchPar
         <input type="text" name="q" defaultValue={q} placeholder="Search name or phone" className="rounded border border-slate-200 px-3 py-1.5 text-sm" />
         <input type="date" name="from" defaultValue={from} className="rounded border border-slate-200 px-3 py-1.5 text-sm" />
         <input type="date" name="to" defaultValue={to} className="rounded border border-slate-200 px-3 py-1.5 text-sm" />
+        <select name="status" defaultValue={status || ""} className="rounded border border-slate-200 px-3 py-1.5 text-sm">
+          <option value="">All Statuses</option>
+          <option value="pending">Pending (not set)</option>
+          {distinctStatuses.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
         <button type="submit" className="rounded bg-black px-3 py-1.5 text-sm text-white transition-colors active:bg-gray-700">
           Filter
         </button>
@@ -83,6 +104,7 @@ export default async function RmHome({ searchParams }: { searchParams: SearchPar
             <tr>
               <th className="p-3">Name</th>
               <th className="p-3">Number</th>
+              <th className="p-3">Client</th>
               <th className="p-3">Date of Joining</th>
               <th className="p-3">Calls Attempted</th>
               <th className="p-3">Address</th>
@@ -101,6 +123,7 @@ export default async function RmHome({ searchParams }: { searchParams: SearchPar
                   <LeadNameLink href={`/leads/${l.id}${buildQuery(filterQuery)}`}>{l.name}</LeadNameLink>
                 </td>
                 <td className="p-3">{l.phone || "No phone number"}</td>
+                <td className="p-3 text-gray-600">{l.client || "-"}</td>
                 <td className="p-3">{l.enrolment_date || "-"}</td>
                 <td className="p-3">{callCounts[l.id] || 0}</td>
                 <td className="p-3 text-gray-600">{formatAddress(l)}</td>

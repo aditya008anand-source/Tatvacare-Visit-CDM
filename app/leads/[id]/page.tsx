@@ -67,6 +67,8 @@ export default async function LeadDetailPage({
     if (q) sidebarQuery = sidebarQuery.or(`name.ilike.%${q}%,phone.ilike.%${q}%`);
     if (from) sidebarQuery = sidebarQuery.gte("enrolment_date", from);
     if (to) sidebarQuery = sidebarQuery.lte("enrolment_date", to);
+    if (status === "pending") sidebarQuery = sidebarQuery.is("device_status", null);
+    else if (status) sidebarQuery = sidebarQuery.eq("device_status", status);
   }
 
   const { data: sidebarLeads } = await sidebarQuery;
