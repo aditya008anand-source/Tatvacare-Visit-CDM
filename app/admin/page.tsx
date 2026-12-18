@@ -106,6 +106,9 @@ export default async function AdminHome({ searchParams }: { searchParams: Search
           <a href="/admin/devices" className="text-blue-600 hover:underline">
             Bulk Device Update
           </a>
+          <a href="/admin/orders" className="text-blue-600 hover:underline">
+            Orders
+          </a>
           <a href={`/admin/export${buildQuery(filterQuery)}`} className="text-blue-600 hover:underline">
             Export
           </a>
