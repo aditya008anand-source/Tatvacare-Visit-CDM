@@ -86,6 +86,34 @@ export async function importLeadsAction(formData: FormData) {
     return { error: "No valid rows found (every row needs at least a name)." };
   }
 
+  // Skip rows that already exist (same phone + same program), so re-uploading
+  // a file that mixes old and new data only adds the genuinely new leads.
+  const { data: existingLeads } = await supabase.from("leads").select("phone, program");
+  const existingKeys = new Set(
+    (existingLeads || []).map((l) => `${(l.phone || "").trim()}|${(l.program || "").trim()}`)
+  );
+
+  const newRows = [];
+  let skippedExisting = 0;
+  for (const row of toInsert) {
+    const key = `${(row.phone || "").trim()}|${(row.program || "").trim()}`;
+    if (existingKeys.has(key)) {
+      skippedExisting++;
+    } else {
+      newRows.push(row);
+      existingKeys.add(key); // guard against duplicate rows within the same file
+    }
+  }
+
+  if (newRows.length === 0) {
+    return {
+      success: true,
+      imported: 0,
+      skippedNoName,
+      skippedExisting,
+    };
+  }
+
   // Assign each new lead to whichever RM currently has the fewest leads,
   // so the load stays balanced across the fixed RM order.
   const { data: rms } = await supabase
@@ -102,7 +130,7 @@ export async function importLeadsAction(formData: FormData) {
       if (row.rm_id && counts[row.rm_id] !== undefined) counts[row.rm_id]++;
     }
 
-    for (const row of toInsert) {
+    for (const row of newRows) {
       let pick = rms[0].id;
       let lowest = counts[pick];
       for (const rm of rms) {
@@ -116,7 +144,7 @@ export async function importLeadsAction(formData: FormData) {
     }
   }
 
-  const { error: insertError } = await supabase.from("leads").insert(toInsert);
+  const { error: insertError } = await supabase.from("leads").insert(newRows);
 
   if (insertError) {
     return { error: insertError.message };
@@ -126,7 +154,8 @@ export async function importLeadsAction(formData: FormData) {
 
   return {
     success: true,
-    imported: toInsert.length,
+    imported: newRows.length,
     skippedNoName,
+    skippedExisting,
   };
 }

@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { importLeadsAction } from "./actions";
 
 export default function UploadForm() {
-  const [result, setResult] = useState<{ error?: string; success?: boolean; imported?: number; skippedNoName?: number } | null>(null);
+  const [result, setResult] = useState<{ error?: string; success?: boolean; imported?: number; skippedNoName?: number; skippedExisting?: number } | null>(null);
   const [isPending, startTransition] = useTransition();
 
   return (
@@ -39,7 +39,8 @@ export default function UploadForm() {
       {result?.success && (
         <p className="text-sm text-green-700">
           Imported {result.imported} leads
-          {result.skippedNoName ? ` (skipped ${result.skippedNoName} rows with no name)` : ""}.
+          {result.skippedExisting ? `, skipped ${result.skippedExisting} already existing` : ""}
+          {result.skippedNoName ? `, skipped ${result.skippedNoName} with no name` : ""}.
         </p>
       )}
     </form>
